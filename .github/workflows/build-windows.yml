@@ -14,59 +14,48 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: 'pip'
-          cache-dependency-path: requirements.txt
 
-      - name: Check Project Files
+      - name: Verify Files
         shell: pwsh
         run: |
-          Write-Host "Project files:"
-          Get-ChildItem -Force
-          if (!(Test-Path "main.py")) {
-            throw "main.py not found in repository root"
-          }
-          if (!(Test-Path "requirements.txt")) {
-            throw "requirements.txt not found in repository root"
+          $required = @("main.py", "requirements.txt", "icon.ico")
+          foreach ($file in $required) {
+            if (!(Test-Path $file)) {
+              throw "Missing required file: $file"
+            }
           }
 
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pyinstaller
+          python -m pip install -r requirements.txt
+          python -m pip install pyinstaller
 
-      - name: Build EXE
+      - name: Build Application
         shell: pwsh
         run: |
-          $args = @(
-            "--noconfirm",
-            "--clean",
-            "--windowed",
-            "--onedir",
-            "--name", "StudyTimeAnalyzer"
-          )
-
-          if (Test-Path "icon.ico") {
-            $args += "--icon=icon.ico"
-          }
-
           if (Test-Path "fonts") {
-            $args += "--add-data"
-            $args += "fonts;fonts"
+            pyinstaller --noconfirm --clean --windowed --onedir --name StudyTimeAnalyzer --icon=icon.ico --add-data "fonts;fonts" main.py
+          }
+          else {
+            pyinstaller --noconfirm --clean --windowed --onedir --name StudyTimeAnalyzer --icon=icon.ico main.py
           }
 
-          $args += "main.py"
+      - name: Verify EXE
+        shell: pwsh
+        run: |
+          if (!(Test-Path "dist/StudyTimeAnalyzer/StudyTimeAnalyzer.exe")) {
+            throw "EXE was not generated!"
+          }
 
-          pyinstaller @args
-
-      - name: Upload EXE
+      - name: Upload Windows Application
         uses: actions/upload-artifact@v4
         with:
           name: StudyTimeAnalyzer-Windows
